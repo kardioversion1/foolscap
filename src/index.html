@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' foolscap: https: http: data: blob:; font-src 'self' data:; connect-src 'self' foolscap:; media-src https:; base-uri 'none'; form-action 'none'">
+<title>Foolscap</title>
+<link rel="stylesheet" href="katex/katex.min.css">
+<link rel="stylesheet" href="reader.css">
+<link rel="stylesheet" href="app.css">
+<style id="faces"></style><style id="vars"></style><style id="own"></style>
+</head>
+<body>
+<header id="bar">
+  <button id="b-side" class="icon" title="Sidebar" aria-label="Sidebar"><svg viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="12" rx="2"/><path d="M7.5 4v12"/></svg></button>
+  <div id="tabs" role="tablist"></div>
+  <button id="b-new" class="icon" title="New document" aria-label="New document"><svg viewBox="0 0 20 20"><path d="M10 4.5v11M4.5 10h11"/></svg></button>
+  <div class="gap"></div>
+  <div id="modes" role="group" aria-label="View"><button data-mode="read">Read</button><button data-mode="both">Both</button><button data-mode="edit">Edit</button></div>
+  <button id="b-out" class="txt" popovertarget="out">Export</button>
+  <button id="b-look" class="icon wide" title="Appearance" aria-label="Appearance">Aa</button>
+</header>
+<main id="main">
+  <aside id="side">
+    <div class="switch" role="group" aria-label="Sidebar shows"><button data-pane="files">Files</button><button data-pane="outline">Outline</button></div>
+    <nav id="files"></nav>
+    <nav id="outline"></nav>
+  </aside>
+  <section id="work">
+    <div id="tools" role="toolbar" aria-label="Formatting">
+      <button data-f="bold" title="Bold"><b>B</b></button><button data-f="italic" title="Italic"><i>I</i></button><button data-f="strike" title="Strikethrough"><s>S</s></button><button data-f="code" title="Code" class="m">&lt;/&gt;</button><hr>
+      <button data-f="h1" title="Heading 1">H1</button><button data-f="h2" title="Heading 2">H2</button><button data-f="h3" title="Heading 3">H3</button><hr>
+      <button data-f="ul">List</button><button data-f="ol">Numbers</button><button data-f="task">Checklist</button><button data-f="quote">Quote</button><hr>
+      <button data-f="link">Link</button><button data-f="table">Table</button><button data-f="block">Code block</button>
+    </div>
+    <div id="notice" role="status" hidden></div>
+    <div id="panes">
+      <div id="edit"></div>
+      <div id="read" tabindex="0"><article id="page" class="md"></article></div>
+      <div id="empty"></div>
+      <div id="find" hidden><input type="text" placeholder="Find in document" aria-label="Find in document"><span></span><button data-d="-1" aria-label="Previous match">‹</button><button data-d="1" aria-label="Next match">›</button><button data-d="0">Done</button></div>
+    </div>
+    <footer id="foot"><span id="f-state"></span><span id="f-path"></span><span id="f-words"></span></footer>
+  </section>
+  <aside id="look" hidden aria-label="Appearance"></aside>
+</main>
+<dialog id="quick"><input type="text" placeholder="Go to file" aria-label="Go to file"><div role="listbox"></div></dialog>
+<div id="out" popover><button data-c="pdf">PDF</button><button data-c="word">Word document</button><button data-c="html">Web page</button><hr><button data-c="print">Print</button><button data-c="copyRich">Copy with formatting</button></div>
+<div id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

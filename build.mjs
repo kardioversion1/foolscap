@@ -1,0 +1,12 @@
+import * as esbuild from 'esbuild';
+import fs from 'fs';
+import path from 'path';
+import { FONTS } from './src/themes.mjs';
+fs.rmSync('app', { recursive: true, force: true }); fs.mkdirSync('app/fonts', { recursive: true });
+await esbuild.build({ entryPoints: ['src/app.js'], bundle: true, splitting: true, format: 'esm', outdir: 'app', chunkNames: 'lib/[name]-[hash]', minify: true, target: 'chrome140', loader: { '.md': 'text' }, legalComments: 'none' });
+for (const f of ['index.html', 'reader.css', 'app.css']) fs.copyFileSync('src/' + f, 'app/' + f);
+for (const f of Object.values(FONTS).flatMap(x => x.files)) fs.copyFileSync(path.join('node_modules', f.pkg, 'files', path.basename(f.url)), 'app/' + f.url);
+fs.mkdirSync('app/katex/fonts', { recursive: true });
+fs.copyFileSync('node_modules/katex/dist/katex.min.css', 'app/katex/katex.min.css');
+for (const f of fs.readdirSync('node_modules/katex/dist/fonts')) if (f.endsWith('.woff2')) fs.copyFileSync('node_modules/katex/dist/fonts/' + f, 'app/katex/fonts/' + f);
+console.log('built app/');
