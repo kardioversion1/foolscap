@@ -1,14 +1,17 @@
 Unicode true
+!ifndef VERSION
+  !define VERSION "1.0.0"
+!endif
 !include "MUI2.nsh"
 Name "Foolscap"
 OutFile "..\dist\Foolscap Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Foolscap"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-VIProductVersion "1.0.0.0"
+VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "Foolscap"
 VIAddVersionKey "FileDescription" "Foolscap Setup"
-VIAddVersionKey "FileVersion" "1.0.0"
+VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "kardioversion1"
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
@@ -51,7 +54,7 @@ Section
   WriteRegStr HKCU "Software\Foolscap\Capabilities" "ApplicationDescription" "Markdown reader and editor"
   WriteRegStr HKCU "Software\RegisteredApplications" "Foolscap" "Software\Foolscap\Capabilities"
   WriteRegStr HKCU "${UN}" "DisplayName" "Foolscap"
-  WriteRegStr HKCU "${UN}" "DisplayVersion" "1.0.0"
+  WriteRegStr HKCU "${UN}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UN}" "DisplayIcon" "$INSTDIR\Foolscap.exe"
   WriteRegStr HKCU "${UN}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'

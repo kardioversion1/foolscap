@@ -1,0 +1,146 @@
+name: Release
+
+# Pushing a new version number in package.json to main builds, checks and posts the installers.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      new: ${{ steps.v.outputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          TAGS=$(gh release list --limit 200 --json tagName --jq '.[].tagName')
+          if grep -qx "v$V" <<< "$TAGS"; then echo "new=false"; else echo "new=true"; fi >> "$GITHUB_OUTPUT"
+
+  mac:
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - run: node package.mjs darwin-arm64 darwin-x64
+      - name: Sign and make disk images
+        run: |
+          mkdir out
+          for a in arm64:Apple-chip x64:Intel; do
+            dir="dist/Foolscap-darwin-${a%%:*}"
+            codesign --force --deep --sign - "$dir/Foolscap.app"
+            codesign --verify --deep --strict "$dir/Foolscap.app"
+            mkdir stage
+            ditto "$dir/Foolscap.app" stage/Foolscap.app
+            ln -s /Applications stage/Applications
+            hdiutil create -volname Foolscap -srcfolder stage -format UDZO "out/Foolscap-Mac-${a##*:}.dmg"
+            rm -rf stage
+          done
+      - name: Open the app from the disk image and check it
+        run: |
+          hdiutil attach out/Foolscap-Mac-Apple-chip.dmg -mountpoint /tmp/foolscap
+          ditto /tmp/foolscap/Foolscap.app "$HOME/Applications/Foolscap.app"
+          hdiutil detach /tmp/foolscap
+          node test/smoke.mjs "$HOME/Applications/Foolscap.app/Contents/MacOS/Foolscap"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac
+          path: out/*
+          if-no-files-found: error
+
+  windows-build:
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis
+      - run: npm ci
+      - run: npm run build
+      - run: node package.mjs win32-x64
+      - name: Make the installer
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          makensis -V2 "-DVERSION=$VERSION" build/installer.nsi
+          mkdir out
+          mv "dist/Foolscap Setup.exe" out/Foolscap-Windows-Setup.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: out/*
+          if-no-files-found: error
+
+  windows-check:
+    needs: windows-build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows
+          path: out
+      - name: Install, open and uninstall
+        shell: pwsh
+        run: |
+          $app = "$env:LOCALAPPDATA\Programs\Foolscap"
+          Start-Process out\Foolscap-Windows-Setup.exe -ArgumentList '/S' -Wait
+          node test/smoke.mjs "$app\Foolscap.exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Start-Sleep 3
+          Start-Process "$app\Uninstall.exe" -ArgumentList '/S' -Wait
+          for ($i = 0; $i -lt 30 -and (Test-Path "$app\Foolscap.exe"); $i++) { Start-Sleep 1 }
+          if (Test-Path "$app\Foolscap.exe") { throw 'Uninstall left the app behind' }
+
+  publish:
+    needs: [version, mac, windows-check]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: out
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          cat > notes.md <<'NOTES'
+          | Your computer | Download |
+          | --- | --- |
+          | Windows | `Foolscap-Windows-Setup.exe` |
+          | Mac with an Apple chip (most since late 2020) | `Foolscap-Mac-Apple-chip.dmg` |
+          | Mac with an Intel chip | `Foolscap-Mac-Intel.dmg` |
+
+          The app isn't signed with a paid certificate, so your computer will warn you the first time you open it. The [README](https://github.com/kardioversion1/foolscap#install) says what to click.
+          NOTES
+          gh release create "v$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Foolscap $VERSION" --notes-file notes.md
